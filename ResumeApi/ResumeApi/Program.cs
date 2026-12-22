@@ -1,0 +1,58 @@
+using Azure.Identity;
+using Azure.Storage.Blobs;
+using Microsoft.Azure.Cosmos;
+using Microsoft.Extensions.Azure;
+using Microsoft.Extensions.Options;
+using ResumeApi.Models;
+using ResumeApi.Options;
+using ResumeApi.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection(StorageOptions.SectionName));
+builder.Services.Configure<CosmosOptions>(builder.Configuration.GetSection(CosmosOptions.SectionName));
+
+builder.Services.AddAzureClients(clients =>
+{
+    clients.AddBlobServiceClient(new Uri(builder.Configuration["Storage:AccountUrl"]!))
+           .WithCredential(new AzureCliCredential());
+});
+
+builder.Services.AddSingleton(sp =>
+    sp.GetRequiredService<BlobServiceClient>()
+      .GetBlobContainerClient(sp.GetRequiredService<IOptions<StorageOptions>>().Value.ContainerName));
+
+// cosmos db
+
+builder.Services.AddSingleton<CosmosClient>(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<CosmosOptions>>().Value;
+    return new CosmosClient(options.Endpoint, new AzureCliCredential() , new CosmosClientOptions
+    {
+        SerializerOptions = new CosmosSerializationOptions
+        {
+            PropertyNamingPolicy = CosmosPropertyNamingPolicy.CamelCase
+        }
+    });
+});
+
+builder.Services.AddSingleton<Container>(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<CosmosOptions>>().Value;
+    return sp.GetRequiredService<CosmosClient>().GetContainer(options.DatabaseName, options.ContainerName);
+});
+
+builder.Services.AddScoped<IResumeStorage, BlobResumeStorage>();
+builder.Services.AddScoped<ICandidateRepository, CosmosCandidateRepository>();
+
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+//builder.Services.AddSwaggerGen();
+
+var app = builder.Build();
+
+//app.UseSwagger();
+//app.UseSwaggerUI();
+app.UseHttpsRedirection();
+app.MapControllers();
+app.Run();

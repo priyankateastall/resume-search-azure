@@ -1,0 +1,4 @@
+Storage account: the name you chose, and the container resumes
+Cosmos DB account: your account name, database resumes, container candidates, partition key /id
+Model deployment: gpt-5.4-nano
+Resource group: rg-resume-project, region Central India
