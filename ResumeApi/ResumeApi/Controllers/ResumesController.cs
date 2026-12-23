@@ -20,22 +20,22 @@ namespace ResumeApi.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> upload(IFormFile formFile, [FromForm] string candidateName, [FromForm] string skills, CancellationToken cancellationToken)
+        public async Task<IActionResult> upload(IFormFile formFile, CancellationToken cancellationToken)
         {
             using var stream = formFile.OpenReadStream();
             var key = await _resumeStorage.SaveAsync(stream, formFile.FileName, formFile.ContentType, cancellationToken);
 
-            var candidate = new Candidate
-            {
-                Id = key,
-                CandidateName = candidateName,
-                FileName = formFile.FileName,
-                ContentType = formFile.ContentType,                
-                Skills = skills.Split(',',StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
-                UploadedAt = DateTime.UtcNow
-            };
-            System.Diagnostics.Debug.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(candidate));
-            await _candidateRepository.CreatAsync(candidate, cancellationToken);
+            //var candidate = new Candidate
+            //{
+            //    Id = key,
+            //    CandidateName = candidateName,
+            //    FileName = formFile.FileName,
+            //    ContentType = formFile.ContentType,                
+            //    Skills = skills.Split(',',StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
+            //    UploadedAt = DateTime.UtcNow
+            //};
+            //System.Diagnostics.Debug.WriteLine(Newtonsoft.Json.JsonConvert.SerializeObject(candidate));
+            //await _candidateRepository.CreatAsync(candidate, cancellationToken);
             return Ok(new { key });
 
         }
