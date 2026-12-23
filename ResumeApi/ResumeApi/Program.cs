@@ -1,4 +1,5 @@
 using Azure.Identity;
+using Azure.Search.Documents;
 using Azure.Storage.Blobs;
 using Microsoft.Azure.Cosmos;
 using Microsoft.Extensions.Azure;
@@ -11,6 +12,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection(StorageOptions.SectionName));
 builder.Services.Configure<CosmosOptions>(builder.Configuration.GetSection(CosmosOptions.SectionName));
+
+builder.Services.AddSingleton(_ => new SearchClient(
+    new Uri(builder.Configuration["AzureSearch:Endpoint"]!),
+    builder.Configuration["AzureSearch:IndexName"] ?? "resumes-index",
+    new AzureCliCredential()));
 
 builder.Services.AddAzureClients(clients =>
 {
@@ -42,8 +48,11 @@ builder.Services.AddSingleton<Container>(sp =>
     return sp.GetRequiredService<CosmosClient>().GetContainer(options.DatabaseName, options.ContainerName);
 });
 
+
 builder.Services.AddScoped<IResumeStorage, BlobResumeStorage>();
 builder.Services.AddScoped<ICandidateRepository, CosmosCandidateRepository>();
+builder.Services.AddScoped<IResumeIndexSearch, AzureResumeIndexSearch>();
+builder.Services.AddScoped<ICandidateSearchService, CandidateSearchService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();

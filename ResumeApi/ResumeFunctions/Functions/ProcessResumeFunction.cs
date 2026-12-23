@@ -3,19 +3,22 @@ using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using ResumeFunctions.Models;
+using ResumeFunctions.Service;
 
 namespace ResumeFunctions.Functions
 {
     public class ProcessResumeFunction
     {
         private readonly ILogger _logger;
+        private readonly ResumeSearchService _resumeSearchService;
         private readonly Container _container;
-        public ProcessResumeFunction(CosmosClient cosmosClient, IConfiguration configuration, ILogger<ProcessResumeFunction> logger)
+        public ProcessResumeFunction(CosmosClient cosmosClient, IConfiguration configuration, ResumeSearchService resumeSearchService, ILogger<ProcessResumeFunction> logger)
         {
             _container = cosmosClient.GetContainer(
                 configuration["Cosmos:DatabaseName"] ?? "resumes",
             configuration["Cosmos:ContainerName"] ?? "candidates");
             _logger = logger;
+            _resumeSearchService = resumeSearchService;
         }
 
         [Function(nameof(ProcessResumeFunction))]
@@ -40,6 +43,9 @@ namespace ResumeFunctions.Functions
             };
 
             await _container.UpsertItemAsync(candidate ,new PartitionKey(candidate.Id), cancellationToken: cancellationToken);
+
+            await _resumeSearchService.EnsureIndexAsync(cancellationToken);
+            await _resumeSearchService.UpsertAsync(key, candidateName, text, skills, cancellationToken);
 
             _logger.LogInformation("Saved candidate {Id} with {SkillCount} skills.", candidate.Id, skills.Count);
 
