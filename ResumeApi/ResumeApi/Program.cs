@@ -1,3 +1,4 @@
+using Azure.AI.OpenAI;
 using Azure.Identity;
 using Azure.Search.Documents;
 using Azure.Storage.Blobs;
@@ -12,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection(StorageOptions.SectionName));
 builder.Services.Configure<CosmosOptions>(builder.Configuration.GetSection(CosmosOptions.SectionName));
+builder.Services.Configure<AzureOpenAIOptions>(builder.Configuration.GetSection(AzureOpenAIOptions.SectionName));
 
 builder.Services.AddSingleton(_ => new SearchClient(
     new Uri(builder.Configuration["AzureSearch:Endpoint"]!),
@@ -22,6 +24,14 @@ builder.Services.AddAzureClients(clients =>
 {
     clients.AddBlobServiceClient(new Uri(builder.Configuration["Storage:AccountUrl"]!))
            .WithCredential(new AzureCliCredential());
+});
+
+
+builder.Services.AddSingleton(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<AzureOpenAIOptions>>().Value;
+    return new AzureOpenAIClient(new Uri(options.Endpoint), new AzureCliCredential())
+        .GetChatClient(options.DeploymentName);
 });
 
 builder.Services.AddSingleton(sp =>
@@ -53,6 +63,9 @@ builder.Services.AddScoped<IResumeStorage, BlobResumeStorage>();
 builder.Services.AddScoped<ICandidateRepository, CosmosCandidateRepository>();
 builder.Services.AddScoped<IResumeIndexSearch, AzureResumeIndexSearch>();
 builder.Services.AddScoped<ICandidateSearchService, CandidateSearchService>();
+builder.Services.AddScoped<IAnswerGenerator, AzureOpenAIAnswerGenerator>();
+builder.Services.AddScoped<IQueryExpander, AzureOpenAIQueryExpander>();
+builder.Services.AddScoped<IResumeAnswerService, ResumeAnswerService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
